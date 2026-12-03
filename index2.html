@@ -166,13 +166,33 @@
                 });
 
                 if (response.ok) {
+
                     // 4. 送信成功後のUIフィードバック
+
                     feedbackMsg.style.color = "#06c755";
+
                     feedbackMsg.innerText = "洗濯機の利用を開始しました！（終了時にLINEでお知らせします）";
+
                     submitBtn.innerText = "登録完了";
+
+                } else if (response.status === 409) {
+
+                    // 他のユーザーが利用中の場合
+
+                    feedbackMsg.style.color = "#ff9500";
+
+                    feedbackMsg.innerText = "この洗濯機は現在使用中です。終了するまでお待ちください。";
+
+                    submitBtn.innerText = "使用中";
+
+                    // submitBtn.disabled は true のまま維持する
+
                 } else {
+
                     throw new Error("サーバーからの応答が異常です。");
+
                 }
+ 
             } catch (error) {
                 console.error(error);
                 feedbackMsg.style.color = "#ff3b30";
