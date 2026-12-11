@@ -151,19 +151,32 @@
 
             // ★ 3. バックエンドのAPIエンドポイントURLを設定
             // ローカルテスト時は http://localhost:3000/api/select-machine などに変更してください
-            const backendUrl = "https://nose-activists-effective-spot.trycloudflare.com/api/select-machine";
+            const backendUrl = "https://shack-saddlebag-paltry.ngrok-free.dev/api/select-machine";
+ 
+try {
 
-            try {
-                const response = await fetch(backendUrl, {
-                    method: "POST",
-                    headers: {
-                        "Content-Type": "application/json"
-                    },
-                    body: JSON.stringify({
-                        user_id: currentUserId,
-                        device_id: currentDeviceId
-                    })
-                });
+    const response = await fetch(backendUrl, {
+
+        method: "POST",
+
+        headers: {
+
+            "Content-Type": "application/json",
+
+            "ngrok-skip-browser-warning": "true"
+
+        },
+
+        body: JSON.stringify({
+
+            user_id: currentUserId,
+
+            device_id: currentDeviceId
+
+        })
+
+    });
+
 
                 if (response.ok) {
 
