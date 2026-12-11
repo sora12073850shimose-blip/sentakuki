@@ -75,14 +75,12 @@
 
     <div class="card">
         <h2>洗濯機 通知登録</h2>
-        <div id="status" class="status">読み込み中...</div>
-        
+        <div id="liff-status" class="status">読み込み中...</div>
         <div class="info-box" id="info-box">
             ユーザーIDと洗濯機情報を取得しています...
         </div>
 
         <button id="submit-btn" class="btn" style="display: none;" onclick="selectMachine()">この洗濯機を使う</button>
-        
         <div id="feedback-message" class="message"></div>
     </div>
 
@@ -97,8 +95,15 @@
             // 1. URLのクエリパラメータから device_id を取得 (例: ?device_id=machine_02)
             const urlParams = new URLSearchParams(window.location.search);
             const queryDeviceId = urlParams.get('device_id');
+
             if (queryDeviceId) {
                 currentDeviceId = queryDeviceId;
+                sessionStorage.setItem('selected_device_id', queryDeviceId);
+            } else {
+                const savedDeviceId = sessionStorage.getItem('selected_device_id');
+                if (savedDeviceId) {
+                    currentDeviceId = savedDeviceId;
+                }
             }
 
             // LIFF初期化の実行
@@ -116,7 +121,7 @@
                     loadUserData();
                 }
             }).catch((err) => {
-                document.getElementById("status").innerText = "初期化エラー";
+                document.getElementById("liff-status").innerText = "初期化エラー";
                 document.getElementById("info-box").innerText = "エラー内容: " + err;
             });
         }
@@ -126,8 +131,8 @@
                 currentUserId = profile.userId;
 
                 // 画面に取得情報を表示
-                document.getElementById("status").innerText = "ログイン完了！";
-                document.getElementById("info-box").innerHTML = 
+                document.getElementById("liff-status").innerText = "ログイン完了！";
+                document.getElementById("info-box").innerHTML =
                     `<strong>LINE User ID:</strong><br>${currentUserId}<br><br>` +
                     `<strong>対象の洗濯機:</strong> ${currentDeviceId}`;
 
@@ -135,7 +140,7 @@
                 document.getElementById("submit-btn").style.display = "block";
 
             }).catch((err) => {
-                document.getElementById("status").innerText = "プロフィール取得エラー";
+                document.getElementById("liff-status").innerText = "プロフィール取得エラー";
                 document.getElementById("info-box").innerText = err;
             });
         }
@@ -144,111 +149,64 @@
         async function selectMachine() {
             const submitBtn = document.getElementById("submit-btn");
             const feedbackMsg = document.getElementById("feedback-message");
-            
             submitBtn.disabled = true;
             submitBtn.innerText = "送信中...";
             feedbackMsg.innerText = "";
 
             // ★ 3. バックエンドのAPIエンドポイントURLを設定
-            // ローカルテスト時は http://localhost:3000/api/select-machine などに変更してください
+            // 例: https://xxxx.ngrok-free.dev/api/select-machine
             const backendUrl = "https://shack-saddlebag-paltry.ngrok-free.dev/api/select-machine";
- 
-// 送信処理に入る前（または try の冒頭）で未ログイン・ID欠損を弾く
 
-if (!currentUserId) {
+            // 送信処理に入る前で未ログイン・ID欠損を弾く
+            if (!currentUserId) {
+                feedbackMsg.style.color = "#ff9500";
+                feedbackMsg.innerText = "LINEログイン後にご利用いただけます。";
+                submitBtn.disabled = false;
+                submitBtn.innerText = "この洗濯機を使う";
+                return;
+            }
 
-    feedbackMsg.style.color = "#ff9500";
+            try {
+                submitBtn.disabled = true;
 
-    feedbackMsg.innerText = "LINEログイン後にご利用いただけます。";
+                const response = await fetch(backendUrl, {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        "ngrok-skip-browser-warning": "true"
+                    },
+                    body: JSON.stringify({
+                        user_id: currentUserId,
+                        device_id: currentDeviceId
+                    })
+                });
 
-    submitBtn.disabled = false;
-
-    submitBtn.innerText = "この洗濯機を使う";
-
-    return;
-
-}
- 
-try {
-
-    submitBtn.disabled = true;
- 
-    const response = await fetch(backendUrl, {
-
-        method: "POST",
-
-        headers: {
-
-            "Content-Type": "application/json",
-
-            "ngrok-skip-browser-warning": "true"
-
-        },
-
-        body: JSON.stringify({
-
-            user_id: currentUserId,
-
-            device_id: currentDeviceId
-
-        })
-
-    });
- 
-    if (response.ok) {
-
-        // 送信成功後のUIフィードバック
-
-        feedbackMsg.style.color = "#06c755";
-
-        feedbackMsg.innerText = "洗濯機の利用を開始しました！（終了時にLINEでお知らせします）";
-
-        submitBtn.innerText = "登録完了";
-
-        submitBtn.disabled = true;
-
-    } else if (response.status === 409) {
-
-        // 他のユーザーが利用中、または status が running の場合
-
-        feedbackMsg.style.color = "#ff9500";
-
-        feedbackMsg.innerText = "この洗濯機は現在使用中です。終了するまでお待ちください。";
-
-        submitBtn.innerText = "使用中";
-
-        submitBtn.disabled = true;
-
-    } else if (response.status === 400) {
-
-        feedbackMsg.style.color = "#ff3b30";
-
-        feedbackMsg.innerText = "ユーザー情報を確認できませんでした。画面を再読み込みしてください。";
-
-        submitBtn.disabled = false;
-
-        submitBtn.innerText = "この洗濯機を使う";
-
-    } else {
-
-        throw new Error("サーバーからの応答が異常です。");
-
-    }
-
-} catch (error) {
-
-    console.error(error);
-
-    feedbackMsg.style.color = "#ff3b30";
-
-    feedbackMsg.innerText = "送信に失敗しました。もう一度お試しください。";
-
-    submitBtn.disabled = false;
-
-    submitBtn.innerText = "この洗濯機を使う";
-
-}
- 
+                if (response.ok) {
+                    feedbackMsg.style.color = "#06c755";
+                    feedbackMsg.innerText = "洗濯機の利用を開始しました！（終了時にLINEでお知らせします）";
+                    submitBtn.innerText = "登録完了";
+                    submitBtn.disabled = true;
+                } else if (response.status === 409) {
+                    feedbackMsg.style.color = "#ff9500";
+                    feedbackMsg.innerText = "この洗濯機は現在使用中です。終了するまでお待ちください。";
+                    submitBtn.innerText = "使用中";
+                    submitBtn.disabled = true;
+                } else if (response.status === 400) {
+                    feedbackMsg.style.color = "#ff3b30";
+                    feedbackMsg.innerText = "ユーザー情報を確認できませんでした。画面を再読み込みしてください。";
+                    submitBtn.disabled = false;
+                    submitBtn.innerText = "この洗濯機を使う";
+                } else {
+                    throw new Error("サーバーからの応答が異常です。");
+                }
+            } catch (error) {
+                console.error(error);
+                feedbackMsg.style.color = "#ff3b30";
+                feedbackMsg.innerText = "送信に失敗しました。もう一度お試しください。";
+                submitBtn.disabled = false;
+                submitBtn.innerText = "この洗濯機を使う";
+            }
+        }
     </script>
 </body>
 </html>
