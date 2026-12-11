@@ -153,8 +153,26 @@
             // ローカルテスト時は http://localhost:3000/api/select-machine などに変更してください
             const backendUrl = "https://shack-saddlebag-paltry.ngrok-free.dev/api/select-machine";
  
+// 送信処理に入る前（または try の冒頭）で未ログイン・ID欠損を弾く
+
+if (!currentUserId) {
+
+    feedbackMsg.style.color = "#ff9500";
+
+    feedbackMsg.innerText = "LINEログイン後にご利用いただけます。";
+
+    submitBtn.disabled = false;
+
+    submitBtn.innerText = "この洗濯機を使う";
+
+    return;
+
+}
+ 
 try {
 
+    submitBtn.disabled = true;
+ 
     const response = await fetch(backendUrl, {
 
         method: "POST",
@@ -176,44 +194,61 @@ try {
         })
 
     });
-
-
-                if (response.ok) {
-
-                    // 4. 送信成功後のUIフィードバック
-
-                    feedbackMsg.style.color = "#06c755";
-
-                    feedbackMsg.innerText = "洗濯機の利用を開始しました！（終了時にLINEでお知らせします）";
-
-                    submitBtn.innerText = "登録完了";
-
-                } else if (response.status === 409) {
-
-                    // 他のユーザーが利用中の場合
-
-                    feedbackMsg.style.color = "#ff9500";
-
-                    feedbackMsg.innerText = "この洗濯機は現在使用中です。終了するまでお待ちください。";
-
-                    submitBtn.innerText = "使用中";
-
-                    // submitBtn.disabled は true のまま維持する
-
-                } else {
-
-                    throw new Error("サーバーからの応答が異常です。");
-
-                }
  
-            } catch (error) {
-                console.error(error);
-                feedbackMsg.style.color = "#ff3b30";
-                feedbackMsg.innerText = "送信に失敗しました。もう一度お試しください。";
-                submitBtn.disabled = false;
-                submitBtn.innerText = "この洗濯機を使う";
-            }
-        }
+    if (response.ok) {
+
+        // 送信成功後のUIフィードバック
+
+        feedbackMsg.style.color = "#06c755";
+
+        feedbackMsg.innerText = "洗濯機の利用を開始しました！（終了時にLINEでお知らせします）";
+
+        submitBtn.innerText = "登録完了";
+
+        submitBtn.disabled = true;
+
+    } else if (response.status === 409) {
+
+        // 他のユーザーが利用中、または status が running の場合
+
+        feedbackMsg.style.color = "#ff9500";
+
+        feedbackMsg.innerText = "この洗濯機は現在使用中です。終了するまでお待ちください。";
+
+        submitBtn.innerText = "使用中";
+
+        submitBtn.disabled = true;
+
+    } else if (response.status === 400) {
+
+        feedbackMsg.style.color = "#ff3b30";
+
+        feedbackMsg.innerText = "ユーザー情報を確認できませんでした。画面を再読み込みしてください。";
+
+        submitBtn.disabled = false;
+
+        submitBtn.innerText = "この洗濯機を使う";
+
+    } else {
+
+        throw new Error("サーバーからの応答が異常です。");
+
+    }
+
+} catch (error) {
+
+    console.error(error);
+
+    feedbackMsg.style.color = "#ff3b30";
+
+    feedbackMsg.innerText = "送信に失敗しました。もう一度お試しください。";
+
+    submitBtn.disabled = false;
+
+    submitBtn.innerText = "この洗濯機を使う";
+
+}
+ 
     </script>
 </body>
 </html>
